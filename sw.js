@@ -2,7 +2,7 @@
 /* 英検2級 単語アプリ service worker
    network-first: オンライン時は常に最新版を取得し、取得できたらキャッシュを更新。
    オフライン時のみキャッシュから返す。 */
-var CACHE = "eiken2-cache-v1";
+var CACHE = "eiken2-cache-v2";
 var CORE = [
   "./",
   "./index.html",
