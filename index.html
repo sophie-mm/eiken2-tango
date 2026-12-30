@@ -12,6 +12,15 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="英検2級単語">
 <title>英検2級 単語アプリ</title>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-C2RXTS52KB"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-C2RXTS52KB');
+</script>
+
 <style>
 :root{
   --bg:#e8f6fd; --bg2:#d7effc; --card:#ffffff; --ink:#123a52; --sub:#4d7288;
@@ -244,8 +253,8 @@ function renderTop(){
     '<div class="row"><button class="btn" id="export">書き出す</button>'+
     '<label class="btn" style="display:inline-flex;align-items:center">読み込む<input type="file" id="import" accept=".json,application/json" class="hidden"></label>'+
     '<span id="backup-msg" style="font-weight:700;color:var(--known)"></span></div></section>';
-  html+='<footer>個人の学習用に使ってね。記録はこの端末・このブラウザの中だけに残ります。<br>'+
-    '「英検」は公益財団法人 日本英語検定協会の登録商標です。このアプリは同協会とは関係がありません。</footer>';
+  html+='<footer>アクセス解析（Google Analytics）を使っています。学習の記録はこの端末の中だけに残ります。<br>個人の学習用に使ってね。<br>'+
+    '「英検」は公益財団法人 日本英語検定協会の登録商標です。このアプリは同協会とは関係がありません。<br>ver6</footer>';
   top.innerHTML=html;
   top.querySelectorAll("[data-pos]").forEach(function(btn){btn.onclick=function(){
     var k=btn.getAttribute("data-pos");expanded[k]=!expanded[k];renderTop();};});
