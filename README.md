@@ -39,6 +39,8 @@
 ## ファイル構成
 
 - `index.html` … アプリ本体（単語データ込み）
+- `audio/` … 見出し3,160件の生成音声（32ブロックmp3。最初に全部は読み込まず、必要な分だけ読み込んで端末に残します。読み込めなかったときと自分で追加した語は端末の読み上げで読みます）
+- `eiken2-audio-index.json` … 音声の開始・終了位置の索引
 - `manifest.webmanifest` … PWA用マニフェスト（アプリ名・アイコン）
 - `sw.js` … service worker（network-first。オンライン時は常に最新版を表示し、オフライン時だけキャッシュを使います）
 - `assets/` … アイコン類（icon-192 / icon-512 / maskable / apple-touch-icon / favicon）

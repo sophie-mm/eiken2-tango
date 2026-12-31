@@ -254,7 +254,7 @@ function renderTop(){
     '<label class="btn" style="display:inline-flex;align-items:center">読み込む<input type="file" id="import" accept=".json,application/json" class="hidden"></label>'+
     '<span id="backup-msg" style="font-weight:700;color:var(--known)"></span></div></section>';
   html+='<footer>アクセス解析（Google Analytics）を使っています。学習の記録はこの端末の中だけに残ります。<br>個人の学習用に使ってね。<br>'+
-    '「英検」は公益財団法人 日本英語検定協会の登録商標です。このアプリは同協会とは関係がありません。<br>ver6</footer>';
+    '「英検」は公益財団法人 日本英語検定協会の登録商標です。このアプリは同協会とは関係がありません。<br>ver7</footer>';
   top.innerHTML=html;
   top.querySelectorAll("[data-pos]").forEach(function(btn){btn.onclick=function(){
     var k=btn.getAttribute("data-pos");expanded[k]=!expanded[k];renderTop();};});
@@ -319,13 +319,88 @@ function renderTop(){
 /* ---------- study ---------- */
 var S=null; /* session */
 var speakTimer=null;
-function speak(word){
+function speakTTS(word){
   try{
     if(!window.speechSynthesis)return;
     speechSynthesis.cancel();
     var u=new SpeechSynthesisUtterance(word.replace(/[〜~]/g," "));
     u.lang="en-US";u.rate=0.92;speechSynthesis.speak(u);
   }catch(e){}
+}
+
+/* 生成音声（ver7）：見出し3,160件の音声が audio/ の32ブロックmp3に
+   入っていて、eiken2-audio-index.json が各件の開始・終了位置を持つ
+   （キーNo.1-3160＝RAW配列の順番、アプリ内idは w{No-1}）。
+   最初は読み込まず、初めて音を出すときに索引と必要なブロックだけを
+   読み込む（初回を軽くするため）。一度読んだブロックは端末の
+   キャッシュに残る。読めなかったときや自分で追加した語は、
+   今までどおり端末の読み上げで読む。 */
+var AUDIO_INDEX_URL="eiken2-audio-index.json?v=7";
+var audioIndexPromise=null;
+var audioCtx=null;
+var audioSource=null;
+var audioBufferCache={file:"",buffer:null};
+var speakSeq=0;
+function loadAudioIndex(){
+  if(!audioIndexPromise){
+    audioIndexPromise=fetch(AUDIO_INDEX_URL).then(function(res){
+      if(!res.ok)throw new Error("audio index load failed");
+      return res.json();
+    }).catch(function(err){audioIndexPromise=null;throw err;});
+  }
+  return audioIndexPromise;
+}
+function playAudioEntry(entry,fallbackWord,seq){
+  var file="audio/"+entry.file;
+  var bufferPromise;
+  if(audioBufferCache.file===file&&audioBufferCache.buffer){
+    bufferPromise=Promise.resolve(audioBufferCache.buffer);
+  }else{
+    bufferPromise=fetch(file).then(function(res){
+      if(!res.ok)throw new Error("audio load failed");
+      return res.arrayBuffer();
+    }).then(function(ab){
+      if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      return audioCtx.decodeAudioData(ab);
+    }).then(function(buffer){
+      audioBufferCache={file:file,buffer:buffer};
+      return buffer;
+    });
+  }
+  return bufferPromise.then(function(buffer){
+    if(seq!==speakSeq)return;
+    if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    var play=function(){
+      if(seq!==speakSeq)return;
+      var src=audioCtx.createBufferSource();
+      src.buffer=buffer;
+      src.connect(audioCtx.destination);
+      audioSource=src;
+      src.start(0,entry.start,Math.max(0.05,entry.end-entry.start));
+    };
+    if(audioCtx.state==="suspended"){
+      return audioCtx.resume().then(function(){
+        if(audioCtx.state==="running")play();
+        else if(seq===speakSeq)speakTTS(fallbackWord);
+      });
+    }
+    play();
+  });
+}
+function speakEntry(e){
+  var seq=++speakSeq;
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  if(audioSource){try{audioSource.stop();}catch(err){}audioSource=null;}
+  var m=/^w(\d+)$/.exec(e.id);
+  if(!m||!(window.AudioContext||window.webkitAudioContext)){speakTTS(e.word);return;}
+  var key=String(+m[1]+1);
+  loadAudioIndex().then(function(index){
+    var entry=index.words[key];
+    if(!entry)throw new Error("audio entry not found");
+    return playAudioEntry(entry,e.word,seq);
+  }).catch(function(){
+    if(seq===speakSeq)speakTTS(e.word);
+  });
 }
 function startSession(ids,title,isReview,returnTo){
   S={ids:ids.slice(),title:title,isReview:!!isReview,returnTo:returnTo||null,
@@ -436,7 +511,7 @@ function renderStudy(){
     S.idx=Math.max(0,S.ids.indexOf(curId));S.cardState=null;renderStudy();
   };
   st.querySelectorAll("[data-mode]").forEach(function(btn){btn.onclick=function(){S.mode=btn.getAttribute("data-mode");renderStudy();};});
-  var sp=document.getElementById("speak");if(sp)sp.onclick=function(){speak(e.word);};
+  var sp=document.getElementById("speak");if(sp)sp.onclick=function(){speakEntry(e);};
   var h1=document.getElementById("hint-one");if(h1)h1.onclick=function(){cs.hintShown++;renderStudy();};
   var ha=document.getElementById("hint-all");if(ha)ha.onclick=function(){cs.hintShown=999;renderStudy();};
   st.querySelectorAll("[data-choice]").forEach(function(btn){btn.onclick=function(){answerQuiz(+btn.getAttribute("data-choice"));};});
@@ -447,7 +522,7 @@ function renderStudy(){
   document.getElementById("prev").onclick=function(){if(S.idx>0){S.idx--;S.cardState=null;renderStudy();}};
   document.getElementById("next").onclick=function(){if(S.idx<S.ids.length-1){S.idx++;S.cardState=null;renderStudy();}};
   attachSwipe(document.getElementById("card"));
-  if(S.mode==="WORD"){speakTimer=setTimeout(function(){if(S&&!S.finished&&S.mode==="WORD")speak(e.word);},1000);}
+  if(S.mode==="WORD"){speakTimer=setTimeout(function(){if(S&&!S.finished&&S.mode==="WORD")speakEntry(e);},1000);}
 }
 function feedbackHtml(cs){
   if(!cs.feedback)return "";
